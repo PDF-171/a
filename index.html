@@ -6,20 +6,111 @@
   <title>Party Banner</title>
   <style>
     html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-    img { width: 100%; height: 100%; object-fit: contain; }
+    img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #start {
       position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
       background: rgba(0,0,0,.85); color: #fff; font: 700 3vw sans-serif; cursor: pointer;
-      border: 0; width: 100%;
+      border: 0; width: 100%; z-index: 10;
     }
   </style>
 </head>
 <body>
   <img src="a.jpg" alt="Marketing x Ecom Christmas Party">
+  <canvas id="fx"></canvas>
   <audio id="song" src="aa.mp3" loop></audio>
   <button id="start">▶ Press OK to start</button>
 
   <script>
+    // ---------- Settings (change these) ----------
+    const SNOW_COUNT = 120;      // number of snowflakes
+    const CONFETTI_COUNT = 70;   // number of confetti pieces
+    const CONFETTI_COLORS = ['#e53935', '#ffd54f', '#43a047', '#ffffff', '#ffb300', '#fb8c00'];
+    // ---------------------------------------------
+
+    const canvas = document.getElementById('fx');
+    const ctx = canvas.getContext('2d');
+    let W, H;
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const rand = (a, b) => a + Math.random() * (b - a);
+
+    function makeSnow(initial) {
+      return {
+        x: rand(0, W),
+        y: initial ? rand(0, H) : rand(-40, -5),
+        r: rand(1.5, 5),
+        vy: rand(0.6, 2),
+        drift: rand(0, Math.PI * 2),
+        sway: rand(0.3, 1.2),
+        a: rand(0.5, 0.95)
+      };
+    }
+
+    function makeConfetti(initial) {
+      return {
+        x: rand(0, W),
+        y: initial ? rand(0, H) : rand(-60, -10),
+        w: rand(6, 12),
+        h: rand(10, 18),
+        vy: rand(1.5, 3.5),
+        vx: rand(-0.6, 0.6),
+        rot: rand(0, Math.PI * 2),
+        vr: rand(-0.12, 0.12),
+        flip: rand(0, Math.PI * 2),
+        color: CONFETTI_COLORS[Math.floor(rand(0, CONFETTI_COLORS.length))]
+      };
+    }
+
+    const snow = Array.from({ length: SNOW_COUNT }, () => makeSnow(true));
+    const confetti = Array.from({ length: CONFETTI_COUNT }, () => makeConfetti(true));
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // snow
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < snow.length; i++) {
+        const s = snow[i];
+        s.drift += 0.02;
+        s.x += Math.sin(s.drift) * s.sway;
+        s.y += s.vy;
+        if (s.y > H + 10) snow[i] = makeSnow(false);
+        ctx.globalAlpha = s.a;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // confetti
+      for (let i = 0; i < confetti.length; i++) {
+        const c = confetti[i];
+        c.x += c.vx + Math.sin(c.flip) * 0.6;
+        c.y += c.vy;
+        c.rot += c.vr;
+        c.flip += 0.08;
+        if (c.y > H + 20) confetti[i] = makeConfetti(false);
+        ctx.globalAlpha = 1;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.scale(1, Math.cos(c.flip)); // fake 3D flutter
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        ctx.restore();
+      }
+
+      requestAnimationFrame(draw);
+    }
+    draw();
+
+    // ---------- Music start button ----------
     const btn = document.getElementById('start');
     const song = document.getElementById('song');
     btn.addEventListener('click', () => {
